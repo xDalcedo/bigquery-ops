@@ -1,0 +1,1175 @@
+version: 2
+
+models:
+  - name: mart_bigquery__storage_monitoring
+    description: "Daily storage metrics for tracked tables with change tracking between snapshots. Provides freshness metrics and delta calculations for anomaly detection."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Unique identifier for the table (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "BigQuery project ID"
+      - name: table_schema
+        description: "BigQuery dataset name"
+      - name: table_name
+        description: "BigQuery table name"
+      - name: creation_time
+        description: "Timestamp when the table was created"
+      - name: deleted
+        description: "Whether the table has been deleted"
+      - name: total_rows
+        description: "Current total row count"
+      - name: total_partitions
+        description: "Current number of partitions"
+      - name: total_logical_bytes
+        description: "Current total logical storage size in bytes"
+      - name: active_logical_bytes
+        description: "Logical bytes for data modified in the last 90 days"
+      - name: long_term_logical_bytes
+        description: "Logical bytes for data not modified in the last 90 days"
+      - name: storage_last_modified_time
+        description: "Timestamp of the last data modification"
+      - name: prev_total_rows
+        description: "Row count from previous snapshot"
+      - name: prev_total_partitions
+        description: "Partition count from previous snapshot"
+      - name: prev_total_logical_bytes
+        description: "Logical bytes from previous snapshot"
+      - name: prev_storage_last_modified_time
+        description: "Last modified time from previous snapshot"
+      - name: rows_delta
+        description: "Change in row count since previous snapshot"
+      - name: rows_change_pct
+        description: "Percentage change in row count"
+      - name: partitions_delta
+        description: "Change in partition count since previous snapshot"
+      - name: bytes_delta
+        description: "Change in logical bytes since previous snapshot"
+      - name: bytes_change_pct
+        description: "Percentage change in logical bytes"
+      - name: days_since_last_modified
+        description: "Days since storage_last_modified_time"
+      - name: hours_since_last_modified
+        description: "Hours since storage_last_modified_time"
+      - name: was_modified
+        description: "Whether the table was modified since the previous snapshot"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__storage_anomalies
+    description: "Detects anomalies and backfill operations based on storage change patterns. Uses 30-day rolling statistics to identify unusual changes."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Unique identifier for the table (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "BigQuery project ID"
+      - name: table_schema
+        description: "BigQuery dataset name"
+      - name: table_name
+        description: "BigQuery table name"
+      - name: total_rows
+        description: "Current total row count"
+      - name: total_partitions
+        description: "Current number of partitions"
+      - name: total_logical_bytes
+        description: "Current total logical storage size in bytes"
+      - name: rows_delta
+        description: "Change in row count since previous snapshot"
+      - name: rows_change_pct
+        description: "Percentage change in row count"
+      - name: partitions_delta
+        description: "Change in partition count since previous snapshot"
+      - name: bytes_delta
+        description: "Change in logical bytes since previous snapshot"
+      - name: bytes_change_pct
+        description: "Percentage change in logical bytes"
+      - name: days_since_last_modified
+        description: "Days since storage_last_modified_time"
+      - name: was_modified
+        description: "Whether the table was modified since the previous snapshot"
+      - name: avg_rows_delta
+        description: "30-day average of absolute row changes"
+      - name: stddev_rows_delta
+        description: "30-day standard deviation of row changes"
+      - name: avg_bytes_delta
+        description: "30-day average of absolute byte changes"
+      - name: stddev_bytes_delta
+        description: "30-day standard deviation of byte changes"
+      - name: modification_frequency
+        description: "Fraction of days the table was modified (0-1)"
+      - name: history_days
+        description: "Number of days of history available for this table"
+      - name: rows_zscore
+        description: "Z-score of current row delta vs historical pattern"
+      - name: bytes_zscore
+        description: "Z-score of current bytes delta vs historical pattern"
+      - name: is_potential_backfill
+        description: "True if change pattern suggests a backfill operation (>1 partition added, >50% row/byte increase with large absolute change)"
+      - name: is_anomaly
+        description: "True if row or byte delta exceeds 3 standard deviations from mean (requires 7+ days history)"
+      - name: is_potential_data_loss
+        description: "True if rows or bytes decreased by more than 10%"
+      - name: is_freshness_anomaly
+        description: "True if table did not update when expected based on historical modification frequency"
+      - name: has_alert
+        description: "True if any alert condition is triggered"
+      - name: primary_alert_type
+        description: "Prioritized alert type: DATA_LOSS, FRESHNESS, BACKFILL, or ANOMALY"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__schema_changes
+    description: "Tracks column-level schema changes between daily snapshots. Detects additions, removals, type changes, nullability changes, reorders, and policy tag changes."
+    columns:
+      - name: snapshot_date
+        description: "Date the change was detected"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Unique identifier for the table (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "BigQuery project ID"
+      - name: table_schema
+        description: "BigQuery dataset name"
+      - name: table_name
+        description: "BigQuery table name"
+      - name: column_name
+        description: "Name of the column that changed"
+        data_tests:
+          - not_null
+      - name: change_type
+        description: "Type of change: COLUMN_ADDED, COLUMN_REMOVED, TYPE_CHANGED, NULLABLE_CHANGED, POSITION_CHANGED, POLICY_TAGS_CHANGED"
+        data_tests:
+          - not_null
+      - name: previous_value
+        description: "Previous value (data type for added/removed, old value for changes)"
+      - name: new_value
+        description: "New value (data type for added/removed, new value for changes)"
+      - name: ordinal_position
+        description: "Column position in the table"
+      - name: downstream_count
+        description: Known number of downstreams that reference this table
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__table_read_activity
+    description: "Daily read metrics aggregated by table. One row per table per day. Use for finding most-read tables, reader analysis, query pattern analysis."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Referenced table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Referenced table project ID"
+      - name: table_schema
+        description: "Referenced table dataset name"
+      - name: table_name
+        description: "Referenced table name"
+      - name: read_count
+        description: "Total number of times this table was referenced in jobs"
+      - name: distinct_job_count
+        description: "Number of distinct jobs that read this table"
+      - name: distinct_query_count
+        description: "Number of distinct queries (by query hash) that read this table"
+      - name: distinct_readers
+        description: "Number of distinct users/service accounts that read this table"
+      - name: distinct_human_readers
+        description: "Number of distinct human users that read this table"
+      - name: distinct_service_account_readers
+        description: "Number of distinct service accounts that read this table"
+      - name: select_count
+        description: "Number of SELECT queries"
+      - name: build_source_count
+        description: "Number of times used as source in BUILD operations"
+      - name: test_count
+        description: "Number of times used in TEST operations"
+      - name: load_source_count
+        description: "Number of times used as source in LOAD operations"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__table_write_jobs
+    description: "Jobs by destination (target) table. One row per job that writes to a table. Use for build performance, cost analysis, DML tracking."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: internal_job_id
+        description: "Surrogate key for the job"
+        data_tests:
+          - not_null
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: job_project_id
+        description: "Project where the job ran"
+      - name: asset_id
+        description: "Destination table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Destination table project ID"
+      - name: table_schema
+        description: "Destination table dataset name"
+      - name: table_name
+        description: "Destination table name"
+      - name: user_email
+        description: "Email of the user who ran the job"
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: statement_type
+        description: "SQL statement type (INSERT, MERGE, CREATE_TABLE_AS_SELECT, etc.)"
+      - name: statement_type_group
+        description: "Grouped statement type (BUILD, LOAD, ALTER, etc.)"
+      - name: query_hash
+        description: "Normalized query hash for identifying distinct queries"
+      - name: creation_time
+        description: "When the job was created"
+      - name: start_time
+        description: "When the job started executing"
+      - name: end_time
+        description: "When the job finished"
+      - name: execution_ms
+        description: "Execution time in milliseconds"
+      - name: pending_ms
+        description: "Time spent pending before execution in milliseconds"
+      - name: total_bytes_processed
+        description: "Total bytes processed (fully attributable to destination table)"
+      - name: total_bytes_billed
+        description: "Total bytes billed"
+      - name: slot_ms
+        description: "Slot milliseconds consumed"
+      - name: rows_inserted
+        description: "Number of rows inserted"
+      - name: rows_deleted
+        description: "Number of rows deleted"
+      - name: rows_updated
+        description: "Number of rows updated"
+      - name: total_modified_partitions
+        description: "Number of partitions modified"
+      - name: upstream_table_count
+        description: "Number of source tables referenced"
+      - name: referenced_tables
+        description: "Array of upstream source tables"
+      - name: labels
+        description: "Job labels"
+      - name: reservation_id
+        description: "Reservation used for the job"
+      - name: error_result
+        description: "Error details if job failed"
+
+  - name: mart_bigquery__job_cost_anomalies
+    description: "Detects cost and performance anomalies at the job level. Compares jobs against historical patterns for the same query hash or table."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: internal_job_id
+        description: "Surrogate key for the job"
+        data_tests:
+          - not_null
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: asset_id
+        description: "Destination table identifier"
+      - name: table_catalog
+        description: "Destination table project ID"
+      - name: table_schema
+        description: "Destination table dataset name"
+      - name: table_name
+        description: "Destination table name"
+      - name: user_email
+        description: "Email of the user who ran the job"
+      - name: statement_type
+        description: "SQL statement type"
+      - name: query_hash
+        description: "Normalized query hash"
+      - name: creation_time
+        description: "When the job was created"
+      - name: execution_ms
+        description: "Execution time in milliseconds"
+      - name: pending_ms
+        description: "Queue time in milliseconds"
+      - name: total_bytes_processed
+        description: "Total bytes processed"
+      - name: total_bytes_billed
+        description: "Total bytes billed"
+      - name: slot_ms
+        description: "Slot milliseconds consumed"
+      - name: reservation_id
+        description: "Reservation ID if using capacity pricing, NULL for on-demand"
+      - name: pricing_model
+        description: "ON_DEMAND (pay per bytes) or RESERVATION (pay per slots)"
+      - name: baseline_bytes_billed
+        description: "Historical average bytes billed for this query/table"
+      - name: baseline_slot_ms
+        description: "Historical average slot ms for this query/table"
+      - name: baseline_execution_ms
+        description: "Historical average execution time for this query/table"
+      - name: baseline_pending_ms
+        description: "Historical average pending time for this query"
+      - name: bytes_billed_zscore
+        description: "Z-score of bytes billed vs historical"
+      - name: slot_ms_zscore
+        description: "Z-score of slot ms vs historical"
+      - name: execution_ms_zscore
+        description: "Z-score of execution time vs historical"
+      - name: pending_ms_zscore
+        description: "Z-score of pending time vs historical"
+      - name: query_history_count
+        description: "Number of historical executions for this query hash"
+      - name: p95_bytes_billed
+        description: "Historical 95th percentile of bytes billed for this query/table"
+      - name: p95_slot_ms
+        description: "Historical 95th percentile of slot ms for this query/table"
+      - name: p95_execution_ms
+        description: "Historical 95th percentile of execution time for this query/table"
+      - name: p95_pending_ms
+        description: "Historical 95th percentile of pending time for this query"
+      - name: is_cost_anomaly
+        description: "True if bytes billed z-score > 3 (only for ON_DEMAND jobs)"
+      - name: is_slot_anomaly
+        description: "True if slot ms z-score > 3 (only for RESERVATION jobs)"
+      - name: is_slow_anomaly
+        description: "True if execution time z-score > 3"
+      - name: is_queue_anomaly
+        description: "True if pending time z-score > 3"
+      - name: is_above_p95_cost
+        description: "True if bytes billed exceeds p95 (only for ON_DEMAND jobs)"
+      - name: is_above_p95_slots
+        description: "True if slot ms exceeds p95 (only for RESERVATION jobs)"
+      - name: is_above_p95_duration
+        description: "True if execution time exceeds p95"
+      - name: is_above_p95_queue
+        description: "True if pending time exceeds p95"
+      - name: has_zscore_anomaly
+        description: "True if any z-score anomaly flag is set"
+      - name: has_p95_anomaly
+        description: "True if any p95 anomaly flag is set"
+      - name: primary_anomaly_type
+        description: "Primary anomaly type: COST_ZSCORE, SLOTS_ZSCORE, SLOW_ZSCORE, QUEUE_ZSCORE, COST_P95, SLOTS_P95, DURATION_P95, QUEUE_P95"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__activity_anomalies
+    description: "Detects significant activity anomalies at the table level. Compares recent 7-day activity against 2-4 week baseline. Uses conservative thresholds (80% drop, z-score >5) to ensure actionable alerts. Excludes temp tables and requires minimum baseline activity."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Table project ID"
+      - name: table_schema
+        description: "Table dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: recent_total_reads
+        description: "Total reads in the last 7 days"
+      - name: recent_avg_reads
+        description: "Average daily reads in the last 7 days"
+      - name: recent_read_days
+        description: "Number of days with read activity in last 7 days"
+      - name: recent_total_writes
+        description: "Total writes in the last 7 days"
+      - name: recent_avg_writes
+        description: "Average daily writes in the last 7 days"
+      - name: recent_write_days
+        description: "Number of days with write activity in last 7 days"
+      - name: baseline_total_reads
+        description: "Total reads in baseline period (2-4 weeks ago)"
+      - name: baseline_avg_reads
+        description: "Average daily reads in baseline period"
+      - name: read_history_days
+        description: "Days of read history in baseline period"
+      - name: baseline_total_writes
+        description: "Total writes in baseline period (2-4 weeks ago)"
+      - name: baseline_avg_writes
+        description: "Average daily writes in baseline period"
+      - name: write_history_days
+        description: "Days of write history in baseline period"
+      - name: read_count_zscore
+        description: "Z-score of recent weekly reads vs baseline"
+      - name: write_count_zscore
+        description: "Z-score of recent weekly writes vs baseline"
+      - name: read_pct_change
+        description: "Percentage change in reads vs baseline (-0.8 = 80% drop)"
+      - name: write_pct_change
+        description: "Percentage change in writes vs baseline (-0.8 = 80% drop)"
+      - name: is_read_spike
+        description: "True if z-score > 5 AND baseline >= 50 reads/day (significant sustained spike)"
+      - name: is_read_drop
+        description: "True if 80%+ drop AND baseline >= 100 reads/day (significant sustained drop)"
+      - name: is_write_spike
+        description: "True if z-score > 5 AND baseline >= 5 writes/day"
+      - name: is_write_drop
+        description: "True if 80%+ drop AND baseline >= 5 writes/day"
+      - name: is_read_stopped
+        description: "True if zero reads for 7 days when baseline >= 50 reads/day"
+      - name: is_write_stopped
+        description: "True if zero writes for 7 days when baseline >= 1 write/day"
+      - name: has_anomaly
+        description: "True if any anomaly flag is set"
+      - name: primary_anomaly_type
+        description: "Primary anomaly type: READ_STOPPED, WRITE_STOPPED, READ_DROP, WRITE_DROP, READ_SPIKE, WRITE_SPIKE"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__table_dependencies
+    description: "Tracks dependencies between tables (upstream → downstream). Uses 35 days of job history. Flags temp tables for filtering at query time."
+    columns:
+      - name: dependency_id
+        description: "Surrogate key for the upstream + downstream combination"
+        data_tests:
+          - unique
+          - not_null
+      - name: upstream_asset_id
+        description: "Source table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: upstream_table_catalog
+        description: "Source table project ID"
+      - name: upstream_table_schema
+        description: "Source table dataset name"
+      - name: upstream_table_name
+        description: "Source table name"
+      - name: upstream_is_temp
+        description: "Whether the upstream table matches temp_table_patterns"
+      - name: downstream_asset_id
+        description: "Target table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: downstream_table_catalog
+        description: "Target table project ID"
+      - name: downstream_table_schema
+        description: "Target table dataset name"
+      - name: downstream_table_name
+        description: "Target table name"
+      - name: downstream_is_temp
+        description: "Whether the downstream table matches temp_table_patterns"
+      - name: first_seen_date
+        description: "First date this dependency was observed (within 35-day window)"
+      - name: last_seen_date
+        description: "Most recent date this dependency was observed"
+      - name: occurrence_count
+        description: "Number of distinct days this dependency was observed"
+      - name: _processed_at
+        description: "Timestamp when the record was processed"
+
+  - name: mart_bigquery__failed_jobs
+    description: "Tracks failed jobs for pipeline monitoring. Captures error details, affected tables, and failure patterns."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: internal_job_id
+        description: "Surrogate key for the job"
+        data_tests:
+          - not_null
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: project_id
+        description: "Project where the job ran"
+      - name: user_email
+        description: "Email of the user who ran the job"
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: statement_type
+        description: "SQL statement type"
+      - name: statement_type_group
+        description: "Grouped statement type (BUILD, LOAD, QUERY, etc.)"
+      - name: query_hash
+        description: "Normalized query hash for identifying recurring failures"
+      - name: destination_asset_id
+        description: "Target table identifier if applicable"
+      - name: destination_table_catalog
+        description: "Target table project ID"
+      - name: destination_table_schema
+        description: "Target table dataset name"
+      - name: destination_table_name
+        description: "Target table name"
+      - name: creation_time
+        description: "When the job was created"
+      - name: start_time
+        description: "When the job started executing"
+      - name: end_time
+        description: "When the job ended"
+      - name: execution_ms
+        description: "Execution time before failure in milliseconds"
+      - name: pending_ms
+        description: "Time spent pending before execution"
+      - name: state
+        description: "Job state"
+      - name: error_reason
+        description: "Error reason code (e.g., invalidQuery, notFound, accessDenied)"
+      - name: error_location
+        description: "Location in the query where error occurred"
+      - name: error_message
+        description: "Full error message"
+      - name: total_bytes_processed
+        description: "Bytes processed before failure"
+      - name: slot_ms
+        description: "Slot milliseconds consumed before failure"
+      - name: reservation_id
+        description: "Reservation ID if using capacity pricing"
+      - name: pricing_model
+        description: "ON_DEMAND or RESERVATION"
+      - name: labels
+        description: "Job labels"
+      - name: query
+        description: "The SQL query that failed"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__daily_cost_summary
+    description: "Daily cost summary aggregated by project, user, system, and pricing model. Use for cost trends, budgeting, and chargeback."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: project_id
+        description: "Project where the job was submitted"
+      - name: user_email
+        description: "Email of the user who ran the jobs"
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: statement_type_group
+        description: "Grouped statement type (BUILD, LOAD, QUERY, etc.)"
+      - name: pricing_model
+        description: "ON_DEMAND or RESERVATION"
+      - name: reservation_id
+        description: "Reservation ID for capacity pricing jobs"
+      - name: system_name
+        description: "Identified system from job labels (e.g., airflow, dbt). Based on system_tracking_labels variable. NULL if no match."
+      - name: job_count
+        description: "Number of jobs"
+      - name: on_demand_bytes_billed
+        description: "Total bytes billed for on-demand jobs"
+      - name: on_demand_bytes_processed
+        description: "Total bytes processed for on-demand jobs"
+      - name: on_demand_cost_usd
+        description: "Estimated cost in USD for on-demand jobs ($5/TB)"
+      - name: reservation_slot_ms
+        description: "Total slot milliseconds for reservation jobs"
+      - name: reservation_bytes_processed
+        description: "Total bytes processed for reservation jobs"
+      - name: reservation_slot_hours
+        description: "Total slot hours for reservation jobs (for capacity planning)"
+      - name: reservation_cost_usd
+        description: "Estimated cost for reservation jobs (slot_hours * slot_cost_per_hour_usd)"
+      - name: total_estimated_cost_usd
+        description: "Total estimated cost combining on-demand and reservation costs"
+      - name: total_bytes_processed
+        description: "Total bytes processed across all pricing models"
+      - name: total_slot_ms
+        description: "Total slot milliseconds across all pricing models"
+      - name: total_execution_ms
+        description: "Total execution time in milliseconds"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__expensive_queries
+    description: "Top expensive queries for cost investigation and optimization. Shows individual query details with cost estimates, performance metrics, and analysis data to identify optimization opportunities."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: internal_job_id
+        description: "Surrogate key for the job"
+        data_tests:
+          - not_null
+      - name: project_id
+        description: "Project where the job was submitted"
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: user_email
+        description: "Email of the user who ran the query"
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: statement_type
+        description: "SQL statement type (SELECT, INSERT, etc.)"
+      - name: statement_type_group
+        description: "Grouped statement type (BUILD, LOAD, QUERY, etc.)"
+      - name: pricing_model
+        description: "ON_DEMAND or RESERVATION"
+      - name: reservation_id
+        description: "Reservation ID for capacity pricing jobs"
+      - name: system_name
+        description: "Identified system from job labels (e.g., airflow, dbt). NULL if no match."
+      - name: destination_project
+        description: "Project of the destination table"
+      - name: destination_dataset
+        description: "Dataset of the destination table"
+      - name: destination_table
+        description: "Name of the destination table"
+      - name: creation_time
+        description: "When the job was created"
+      - name: start_time
+        description: "When the job started executing"
+      - name: end_time
+        description: "When the job finished"
+      - name: execution_seconds
+        description: "Execution time in seconds"
+      - name: total_bytes_billed
+        description: "Total bytes billed (for on-demand pricing)"
+      - name: gb_billed
+        description: "Gigabytes billed"
+      - name: total_bytes_processed
+        description: "Total bytes processed"
+      - name: gb_processed
+        description: "Gigabytes processed"
+      - name: slot_ms
+        description: "Slot milliseconds consumed"
+      - name: slot_seconds
+        description: "Slot seconds consumed"
+      - name: slot_hours
+        description: "Slot hours consumed"
+      - name: on_demand_cost_usd
+        description: "Cost for on-demand jobs (bytes billed * on_demand_cost_per_tb_usd). NULL for reservation jobs."
+      - name: slot_cost_usd
+        description: "Cost for reservation jobs (slot_hours * slot_cost_per_hour_usd). NULL for on-demand jobs."
+      - name: estimated_cost_usd
+        description: "Combined estimated cost using appropriate pricing model (on_demand_cost_usd or slot_cost_usd)"
+      - name: cost_rank_in_project
+        description: "Cost rank within the project (1 = most expensive)"
+      - name: cost_rank_overall
+        description: "Cost rank across all projects (1 = most expensive)"
+      - name: error_reason
+        description: "Error reason code if query failed"
+      - name: error_message
+        description: "Error message if query failed"
+      - name: stage_count
+        description: "Number of execution stages (higher = more complex query plan)"
+      - name: total_shuffle_bytes
+        description: "Total bytes shuffled between workers (high shuffle = optimization opportunity)"
+      - name: shuffle_gb
+        description: "Gigabytes shuffled"
+      - name: max_parallel_inputs
+        description: "Maximum parallelism achieved"
+      - name: peak_pending_units
+        description: "Peak pending units (high = slot/resource contention)"
+      - name: peak_active_units
+        description: "Peak concurrent workers used"
+      - name: avg_previous_execution_ms
+        description: "Average execution time of previous runs (for comparison)"
+      - name: had_slot_contention
+        description: "Whether query experienced slot contention"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__unused_tables
+    description: "Identifies tables not queried in 90+ days. Includes priority score to help decide which tables to drop first."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: creation_time
+        description: "When the table was created"
+      - name: table_age_days
+        description: "Days since table creation"
+      - name: total_rows
+        description: "Number of rows in the table"
+      - name: total_logical_bytes
+        description: "Total logical storage size"
+      - name: active_logical_bytes
+        description: "Bytes in active storage (modified in last 90 days)"
+      - name: long_term_logical_bytes
+        description: "Bytes in long-term storage (not modified in 90+ days)"
+      - name: estimated_monthly_storage_cost_usd
+        description: "Estimated monthly storage cost at $0.01/GB"
+      - name: storage_last_modified_time
+        description: "Last time data was modified"
+      - name: last_read_date
+        description: "Last date the table was read (NULL if never read in 90 days)"
+      - name: days_since_last_read
+        description: "Days since last read"
+      - name: total_read_count_90d
+        description: "Total reads in the last 90 days"
+      - name: total_readers_90d
+        description: "Distinct readers in the last 90 days"
+      - name: last_write_date
+        description: "Last date the table was written to"
+      - name: days_since_last_write
+        description: "Days since last write"
+      - name: total_write_count_90d
+        description: "Total writes in the last 90 days"
+      - name: has_downstream_dependencies
+        description: "True if other tables depend on this table (seen in last 30 days)"
+      - name: drop_priority_score
+        description: "Higher score = safer/more beneficial to drop. Factors: size, no dependencies, never read, cold storage"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__user_activity
+    description: "Daily user activity summary. Tracks reads, writes, costs, and tables accessed per user. For service accounts, identifies triggering system via job labels."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: user_email
+        description: "Email of the user"
+        data_tests:
+          - not_null
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: system_name
+        description: "Identified system that triggered the job (e.g., airflow, dbt). Based on system_tracking_labels variable. NULL if no match."
+      - name: total_operations
+        description: "Total number of operations (reads + writes)"
+      - name: read_operations
+        description: "Number of read operations"
+      - name: write_operations
+        description: "Number of write operations"
+      - name: distinct_tables_accessed
+        description: "Number of distinct tables accessed (read or write)"
+      - name: distinct_tables_read
+        description: "Number of distinct tables read"
+      - name: distinct_tables_written
+        description: "Number of distinct tables written"
+      - name: distinct_datasets_accessed
+        description: "Number of distinct datasets accessed"
+      - name: query_count
+        description: "Number of SELECT queries"
+      - name: build_count
+        description: "Number of BUILD operations (INSERT, MERGE, CTAS)"
+      - name: load_count
+        description: "Number of LOAD operations (UPDATE, DELETE)"
+      - name: alter_count
+        description: "Number of ALTER operations"
+      - name: on_demand_bytes_billed
+        description: "Bytes billed for on-demand jobs"
+      - name: on_demand_cost_usd
+        description: "Estimated cost in USD for on-demand jobs"
+      - name: reservation_slot_ms
+        description: "Slot milliseconds for reservation jobs"
+      - name: total_slot_ms
+        description: "Total slot milliseconds across all jobs"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__new_table_access
+    description: "Tracks user access to tables over 90 days. Aggregates by user/system/table/statement_type with first_seen_date for identifying new access patterns."
+    columns:
+      - name: user_email
+        description: "Email of the user"
+        data_tests:
+          - not_null
+      - name: user_type
+        description: "HUMAN or SERVICE_ACCOUNT"
+      - name: system_name
+        description: "Identified system from job labels (e.g., airflow, dbt). NULL if no match."
+      - name: asset_id
+        description: "Table identifier (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: statement_type_group
+        description: "Type of operation (QUERY, BUILD, etc.)"
+      - name: first_seen_date
+        description: "First date this user accessed this table with this statement type (within 90-day window)"
+      - name: last_seen_date
+        description: "Most recent date this user accessed this table"
+      - name: access_count
+        description: "Total number of accesses"
+      - name: days_accessed
+        description: "Number of distinct days with access"
+      - name: is_new_access
+        description: "TRUE if first_seen_date is within the last 7 days"
+      - name: _processed_at
+        description: "Timestamp when the record was processed"
+
+  - name: mart_bigquery__slot_utilization
+    description: "Monitors slot utilization and performance for reservation-based jobs. Identifies capacity issues like high pending times and slot contention."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: reservation_id
+        description: "Reservation identifier"
+        data_tests:
+          - not_null
+      - name: total_jobs
+        description: "Total jobs run on this reservation"
+      - name: successful_jobs
+        description: "Number of successful jobs"
+      - name: failed_jobs
+        description: "Number of failed jobs"
+      - name: total_slot_ms
+        description: "Total slot milliseconds consumed"
+      - name: total_slot_hours
+        description: "Total slot hours consumed"
+      - name: total_execution_ms
+        description: "Total execution time in milliseconds across all jobs (sum of individual job durations)"
+      - name: wall_clock_ms
+        description: "Wall-clock time from earliest job start to latest job end (actual elapsed time)"
+      - name: slot_capacity
+        description: "Baseline slot capacity of the reservation"
+      - name: avg_slots_used_per_second
+        description: "Average slots used per second (from JOBS_TIMELINE per-second data)"
+      - name: timeline_slot_hours
+        description: "Total slot-hours derived from JOBS_TIMELINE (consistent with avg_slots_used_per_second)"
+      - name: seconds_with_activity
+        description: "Number of seconds with job activity"
+      - name: slot_utilization
+        description: "Slot utilization ratio (avg_slots_used_per_second / slot_capacity). This matches GCP's 'Avg slot utilization' metric."
+      - name: avg_slot_ms_per_job
+        description: "Average slot milliseconds per job"
+      - name: max_slot_ms_single_job
+        description: "Maximum slot milliseconds for a single job"
+      - name: avg_pending_ms
+        description: "Average time jobs spent waiting for slots"
+      - name: max_pending_ms
+        description: "Maximum time a job spent waiting"
+      - name: avg_p90_pending_ms
+        description: "Average of hourly P90 pending times"
+      - name: max_p99_pending_ms
+        description: "Maximum P99 pending time across hours"
+      - name: avg_execution_ms
+        description: "Average job execution time"
+      - name: avg_p90_execution_ms
+        description: "Average of hourly P90 execution times"
+      - name: total_bytes_processed
+        description: "Total bytes processed"
+      - name: jobs_pending_over_10s
+        description: "Jobs that waited more than 10 seconds"
+      - name: jobs_pending_over_1min
+        description: "Jobs that waited more than 1 minute"
+      - name: jobs_pending_over_5min
+        description: "Jobs that waited more than 5 minutes"
+      - name: peak_hour_job_count
+        description: "Number of jobs in the busiest hour"
+      - name: peak_hour
+        description: "Hour of day (0-23) with most jobs"
+      - name: pending_health
+        description: "HEALTHY, WARNING, or CRITICAL based on pending times"
+      - name: contention_health
+        description: "HEALTHY, WARNING, or CRITICAL based on jobs waiting"
+      - name: error_health
+        description: "HEALTHY, WARNING, or CRITICAL based on failure rate"
+      - name: utilization_health
+        description: "HEALTHY (<80%), WARNING (80-95%), or CRITICAL (>=95%) based on slot utilization. UNKNOWN if capacity not available."
+      - name: overall_health
+        description: "HEALTHY, WARNING, or CRITICAL - worst of all health indicators including utilization"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__dataset_summary
+    description: "Dataset-level summary with storage metrics, billing type, and cost estimates. Compares logical vs physical storage to show compression benefits."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+        data_tests:
+          - not_null
+      - name: table_schema
+        description: "Dataset name"
+        data_tests:
+          - not_null
+      - name: storage_billing_model
+        description: "LOGICAL or PHYSICAL billing model"
+      - name: dataset_last_modified_at
+        description: "Timestamp when the dataset was last modified"
+      - name: table_count
+        description: "Total tables in dataset"
+      - name: active_table_count
+        description: "Non-deleted tables"
+      - name: deleted_table_count
+        description: "Deleted tables (still in time travel)"
+      - name: total_rows
+        description: "Total rows across all tables"
+      - name: total_logical_bytes
+        description: "Total logical storage bytes"
+      - name: total_logical_gb
+        description: "Total logical storage in GB"
+      - name: active_logical_bytes
+        description: "Logical bytes modified in last 90 days"
+      - name: long_term_logical_bytes
+        description: "Logical bytes not modified in 90+ days"
+      - name: total_physical_bytes
+        description: "Total physical storage bytes (after compression)"
+      - name: total_physical_gb
+        description: "Total physical storage in GB"
+      - name: active_physical_bytes
+        description: "Physical bytes modified in last 90 days"
+      - name: long_term_physical_bytes
+        description: "Physical bytes not modified in 90+ days"
+      - name: time_travel_physical_bytes
+        description: "Physical bytes for time travel (deleted/changed data)"
+      - name: fail_safe_physical_bytes
+        description: "Physical bytes for fail-safe period"
+      - name: compression_ratio
+        description: "Ratio of logical to physical (higher = better compression)"
+      - name: compression_savings_bytes
+        description: "Bytes saved by compression (logical - physical)"
+      - name: billable_bytes
+        description: "Actual billable bytes based on billing model"
+      - name: billable_gb
+        description: "Actual billable GB based on billing model"
+      - name: estimated_monthly_storage_cost_usd
+        description: "Estimated monthly cost under current billing model"
+      - name: alternative_billing_cost_usd
+        description: "What cost would be under the other billing model"
+      - name: billing_model_savings_usd
+        description: "Savings from current vs alternative billing (positive = current is cheaper)"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__failure_patterns
+    description: "Aggregates failed jobs to identify patterns for debugging. Groups by error reason, table, user, and query to find recurring issues."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: pattern_type
+        description: "Type of pattern: ERROR_REASON, TABLE, USER, or QUERY"
+        data_tests:
+          - not_null
+      - name: pattern_key
+        description: "Key for the pattern (error reason, asset_id, email, or query_hash)"
+        data_tests:
+          - not_null
+      - name: error_reason
+        description: "Error reason code"
+      - name: table_catalog
+        description: "Project ID (for TABLE patterns)"
+      - name: table_schema
+        description: "Dataset name (for TABLE patterns)"
+      - name: table_name
+        description: "Table name (for TABLE patterns)"
+      - name: user_email
+        description: "User email (for USER patterns)"
+      - name: failure_count
+        description: "Number of failures matching this pattern"
+      - name: affected_tables
+        description: "Number of distinct tables affected"
+      - name: affected_users
+        description: "Number of distinct users affected"
+      - name: distinct_queries
+        description: "Number of distinct queries that failed"
+      - name: sample_error_messages
+        description: "Array of up to 3 sample error messages"
+      - name: total_slot_ms_wasted
+        description: "Total slot milliseconds consumed by failed jobs"
+      - name: priority_score
+        description: "Higher = more urgent. Based on failure count, affected tables/users, and wasted resources"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__capacity_overview
+    description: "Overview of BigQuery capacity: commitments, reservations, and assignments. Monitors provisioned vs used slots."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: admin_project_id
+        description: "Project ID where capacity is administered"
+      - name: total_committed_slots
+        description: "Total slots from active capacity commitments"
+      - name: commitment_count
+        description: "Number of active capacity commitments"
+      - name: commitments
+        description: "Array of commitment details (id, plan, state, slots, edition)"
+      - name: total_baseline_slots
+        description: "Total baseline slots across all reservations"
+      - name: total_max_slots
+        description: "Total max slots including autoscale"
+      - name: reservation_count
+        description: "Number of reservations"
+      - name: reservations
+        description: "Array of reservation details (name, slots, autoscale, etc.)"
+      - name: assignment_count
+        description: "Number of assignments"
+      - name: assigned_projects
+        description: "Number of distinct projects/folders/orgs assigned"
+      - name: assignments
+        description: "Array of assignment details (reservation, job_type, assignee)"
+      - name: unallocated_committed_slots
+        description: "Committed slots not allocated to reservations (should be 0)"
+      - name: usage_snapshot_date
+        description: "Date of the usage data (may differ from capacity snapshot_date)"
+      - name: total_slot_hours_used
+        description: "Actual slot hours consumed (from JOBS_TIMELINE, consistent with avg_slot_utilization)"
+      - name: total_jobs
+        description: "Total jobs run on reservations"
+      - name: total_avg_slots_used
+        description: "Total average slots used per second across all reservations"
+      - name: avg_slot_utilization
+        description: "Average slot utilization from per-second JOBS_TIMELINE data. This matches GCP's 'Avg slot utilization' metric."
+      - name: daily_slot_consumption
+        description: "Total slot-hours used / total available (baseline * 24). Can exceed 1.0 with autoscale."
+      - name: critical_reservations
+        description: "Number of reservations with CRITICAL utilization health (>=95%)"
+      - name: warning_reservations
+        description: "Number of reservations with WARNING utilization health (80-95%)"
+      - name: utilization_health
+        description: "Overall utilization health: HEALTHY, WARNING (any reservation at 80%+ or overall 80%+), CRITICAL (any reservation at 95%+ or overall 95%+)"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__sys_tracking
+    description: "Tracks table activity over the past 35 days. Shows which tables are actively used as upstream sources or downstream targets, excluding temp tables. Tables appear here if they have upstream or downstream query references, or were recently modified."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: asset_id
+        description: "Unique identifier for the table (BIG_QUERY.project.dataset.table)"
+        data_tests:
+          - not_null
+      - name: creation_time
+        description: "Timestamp when the table was created"
+      - name: storage_last_modified_time
+        description: "Timestamp of the last data modification"
+      - name: downstream_count
+        description: "Number of distinct normalized queries that write to this table (use this table as a destination) in the last 35 days"
+      - name: upstream_count
+        description: "Number of distinct normalized queries that read from this table (reference it as a source) in the last 35 days"
+      - name: run_timestamp
+        description: "Timestamp when the model was run"
+      - name: run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: mart_bigquery__streaming_health
+    description: "Monitors streaming ingestion health with throughput metrics, error tracking, and anomaly detection. Identifies pipeline issues via z-score based anomaly detection."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: project_id
+        description: "Project containing the table"
+      - name: dataset_id
+        description: "Dataset containing the table"
+      - name: table_id
+        description: "Table receiving streaming inserts"
+      - name: table_asset_id
+        description: "Unique table identifier (BIG_QUERY.project.dataset.table)"
+      - name: interval_count
+        description: "Number of streaming intervals in the day"
+      - name: total_rows_ingested
+        description: "Total rows ingested via streaming"
+      - name: total_bytes_ingested
+        description: "Total bytes ingested via streaming"
+      - name: total_mb_ingested
+        description: "Total megabytes ingested"
+      - name: avg_rows_per_second
+        description: "Average throughput in rows per second"
+      - name: avg_bytes_per_second
+        description: "Average throughput in bytes per second"
+      - name: error_count
+        description: "Number of intervals with errors"
+      - name: failed_rows
+        description: "Estimated rows that failed to ingest"
+      - name: error_rate
+        description: "Fraction of intervals with errors"
+      - name: failed_row_rate
+        description: "Fraction of rows that failed"
+      - name: error_codes
+        description: "Array of distinct error codes encountered"
+      - name: first_interval_start
+        description: "Start of first streaming interval"
+      - name: last_interval_end
+        description: "End of last streaming interval"
+      - name: total_duration_seconds
+        description: "Total time span of streaming activity"
+      - name: avg_daily_rows
+        description: "30-day average daily rows ingested"
+      - name: stddev_daily_rows
+        description: "30-day standard deviation of daily rows"
+      - name: rows_z_score
+        description: "Z-score of today's row count vs historical"
+      - name: avg_daily_bytes
+        description: "30-day average daily bytes ingested"
+      - name: stddev_daily_bytes
+        description: "30-day standard deviation of daily bytes"
+      - name: bytes_z_score
+        description: "Z-score of today's byte count vs historical"
+      - name: health_status
+        description: "HEALTHY, WARNING (>1% error rate or throughput drop), or CRITICAL (>10% error rate)"
+      - name: is_throughput_anomaly
+        description: "True if row throughput deviates >3 standard deviations from mean"
+      - name: is_error_anomaly
+        description: "True if error rate exceeds 2x historical average or 5%"
+      - name: _processed_at
+        description: "Timestamp when the record was processed"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"

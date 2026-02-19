@@ -1,0 +1,73 @@
+name: 'bigquery_ops'
+version: '0.1.0'
+
+profile: 'bigquery_ops'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:         # directories to be removed by `dbt clean`
+  - "target"
+  - "dbt_packages"
+
+
+vars:
+  # Required — must be set by the consuming project
+  orgId: ""
+  bigquery_storage_projects: []
+  bigquery_compute_projects: []
+  region: ""
+  run_id: "{{ run_started_at.isoformat() }}"
+  intra_day_snapshot: "false"
+  exclude_dataset_patterns:
+    - pattern: "_"
+      type: prefix
+  exclude_user_emails: []
+  exclude_job_labels: []
+  snapshot_backfill_days: 0
+  partition_lookback_days: 2
+  analytics_lookback_hours: 18
+  # Pricing configuration for cost estimation
+  on_demand_cost_per_tb_usd: 5.0  # $5/TB for on-demand queries
+  slot_cost_per_hour_usd: 0.04   # $0.04/slot/hour (Enterprise edition monthly)
+  system_tracking_labels:
+    - label_key: dag_id
+      label_value_pattern: "*"
+      system_name: airflow
+    - label_key: dbt_invocation_id
+      label_value_pattern: "*"
+      system_name: dbt
+  temp_table_patterns:
+    - pattern: "_\\d{8}"
+      type: regex
+    - pattern: "temp_"
+      type: prefix
+    - pattern: "__dbt_tmp"
+      type: suffix
+    - pattern: "__merged_deleted_tmp"
+      type: suffix
+    - pattern: "__deleted_tmp"
+      type: suffix
+    - pattern: "__before_deleted"
+      type: suffix
+
+# In this example config, we tell dbt to build all models in the example/
+# directory as views. These settings can be overridden in the individual model
+# files using the `{{ config(...) }}` macro.
+models:
+  bigquery_ops:
+    # Config indicated by + and applies to all files under models/example/
+    bigquery:
+      +tags:
+      - bigquery
+      +materialized: view
+      raw_bigquery:
+        +tags: raw
+      standardised_bigquery:
+        +tags: standardised
+      mart_bigquery:
+        +tags: mart

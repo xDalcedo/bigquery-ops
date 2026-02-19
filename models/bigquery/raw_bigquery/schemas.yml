@@ -1,0 +1,432 @@
+version: 2
+
+models:
+  - name: raw_bigquery__jobs
+    description: "Daily snapshot of BigQuery jobs from INFORMATION_SCHEMA.JOBS_BY_PROJECT. Contains job metadata, performance metrics, and query details."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: internal_job_id
+        description: "Surrogate key combining project_id and job_id"
+      - name: project_id
+        description: "Project where the job ran"
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: dml_statistics
+        description: "DML statistics (inserted/deleted/updated row counts)"
+      - name: user_email
+        description: "Email of the user who ran the job"
+      - name: creation_time
+        description: "When the job was created"
+      - name: start_time
+        description: "When the job started executing"
+      - name: end_time
+        description: "When the job finished"
+      - name: state
+        description: "Job state (PENDING, RUNNING, DONE)"
+      - name: statement_type
+        description: "SQL statement type (SELECT, INSERT, etc.)"
+      - name: labels
+        description: "Job labels"
+      - name: priority
+        description: "Job priority (INTERACTIVE, BATCH)"
+      - name: reservation_id
+        description: "Reservation ID if using capacity pricing"
+      - name: referenced_tables
+        description: "Array of tables referenced by the job"
+      - name: destination_table
+        description: "Destination table for write operations"
+      - name: error_result
+        description: "Error details if job failed"
+      - name: job_stages
+        description: "Execution stages with detailed metrics"
+      - name: timeline
+        description: "Job execution timeline"
+      - name: query
+        description: "SQL query text"
+      - name: query_info
+        description: "Query metadata including query hashes"
+      - name: job_type
+        description: "Type of job (QUERY, LOAD, EXTRACT, COPY)"
+      - name: total_bytes_billed
+        description: "Bytes billed for on-demand pricing"
+      - name: total_bytes_processed
+        description: "Total bytes processed"
+      - name: total_modified_partitions
+        description: "Number of partitions modified"
+      - name: total_slot_ms
+        description: "Slot milliseconds consumed"
+      - name: continuous
+        description: "Whether this is a continuous query"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__table_storage
+    description: "Daily snapshot of table storage metrics from INFORMATION_SCHEMA.TABLE_STORAGE. Contains size, row counts, and storage tier information."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: creation_time
+        description: "When the table was created"
+      - name: total_rows
+        description: "Total row count"
+      - name: total_partitions
+        description: "Number of partitions"
+      - name: total_logical_bytes
+        description: "Total logical storage size"
+      - name: active_logical_bytes
+        description: "Logical bytes modified in last 90 days"
+      - name: long_term_logical_bytes
+        description: "Logical bytes not modified in 90+ days"
+      - name: current_physical_bytes
+        description: "Current physical storage (compressed)"
+      - name: total_physical_bytes
+        description: "Total physical storage"
+      - name: active_physical_bytes
+        description: "Physical bytes modified in last 90 days"
+      - name: long_term_physical_bytes
+        description: "Physical bytes not modified in 90+ days"
+      - name: time_travel_physical_bytes
+        description: "Physical bytes for time travel"
+      - name: storage_last_modified_time
+        description: "Last time data was modified"
+      - name: fail_safe_physical_bytes
+        description: "Physical bytes for fail-safe period"
+      - name: deleted
+        description: "Whether the table is deleted"
+      - name: last_metadata_index_refresh_time
+        description: "Last metadata index refresh"
+      - name: table_deletion_reason
+        description: "Reason for deletion if deleted"
+      - name: table_deletion_time
+        description: "When the table was deleted"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__table_columns
+    description: "Daily snapshot of column metadata from INFORMATION_SCHEMA.COLUMNS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: column_id
+        description: "Surrogate key for the column"
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: column_name
+        description: "Column name"
+      - name: ordinal_position
+        description: "Column position (1-based)"
+      - name: is_nullable
+        description: "Whether the column is nullable"
+      - name: data_type
+        description: "Column data type"
+      - name: is_system_defined
+        description: "Whether the column is system-defined"
+      - name: is_partitioning_column
+        description: "Whether the column is used for partitioning"
+      - name: clustering_ordinal_position
+        description: "Position in clustering key"
+      - name: column_default
+        description: "Default value expression"
+      - name: rounding_mode
+        description: "Rounding mode for BIGNUMERIC"
+      - name: policy_tags
+        description: "Policy tags for column-level security"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__tables
+    description: "Daily snapshot of table metadata from INFORMATION_SCHEMA.TABLES."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: table_type
+        description: "Type of table (BASE TABLE, VIEW, EXTERNAL, etc.)"
+      - name: managed_table_type
+        description: "Managed table type if applicable"
+      - name: is_insertable_into
+        description: "Whether data can be inserted"
+      - name: is_change_history_enabled
+        description: "Whether change history is enabled"
+      - name: creation_time
+        description: "When the table was created"
+      - name: base_table_catalog
+        description: "Base table project for clones/snapshots"
+      - name: base_table_schema
+        description: "Base table dataset for clones/snapshots"
+      - name: base_table_name
+        description: "Base table name for clones/snapshots"
+      - name: ddl
+        description: "DDL statement to recreate the table"
+      - name: schema_hash
+        description: "Hash of the DDL for change detection"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__views
+    description: "Daily snapshot of view definitions from INFORMATION_SCHEMA.VIEWS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "View name"
+      - name: view_definition
+        description: "SQL definition of the view"
+      - name: definition_hash
+        description: "Hash of the view definition for change detection"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__schemata
+    description: "Daily snapshot of dataset metadata from INFORMATION_SCHEMA.SCHEMATA."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: dataset_id
+        description: "Surrogate key for the dataset"
+      - name: catalog_name
+        description: "Project ID"
+      - name: schema_name
+        description: "Dataset name"
+      - name: creation_time
+        description: "When the dataset was created"
+      - name: last_modified_time
+        description: "When the dataset was last modified"
+      - name: location
+        description: "Dataset location/region"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__schemata_options
+    description: "Daily snapshot of dataset options from INFORMATION_SCHEMA.SCHEMATA_OPTIONS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: dataset_id
+        description: "Surrogate key for the dataset"
+      - name: catalog_name
+        description: "Project ID"
+      - name: schema_name
+        description: "Dataset name"
+      - name: option_name
+        description: "Option name (e.g., storage_billing_model, default_table_expiration_days)"
+      - name: option_type
+        description: "Data type of the option value"
+      - name: option_value
+        description: "Option value"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__table_options
+    description: "Daily snapshot of table options from INFORMATION_SCHEMA.TABLE_OPTIONS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: table_catalog
+        description: "Project ID"
+      - name: table_schema
+        description: "Dataset name"
+      - name: table_name
+        description: "Table name"
+      - name: option_name
+        description: "Option name (e.g., expiration_timestamp, partition_expiration_days)"
+      - name: option_type
+        description: "Data type of the option value"
+      - name: option_value
+        description: "Option value"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__reservations
+    description: "Daily snapshot of BigQuery slot reservations from INFORMATION_SCHEMA.RESERVATIONS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: admin_project_id
+        description: "Project ID where the reservation is administered"
+      - name: project_id
+        description: "Project ID owning the reservation"
+      - name: reservation_name
+        description: "Name of the reservation"
+      - name: ignore_idle_slots
+        description: "Whether to ignore idle slots from other reservations"
+      - name: slot_capacity
+        description: "Baseline slot capacity of the reservation"
+      - name: target_job_concurrency
+        description: "Target number of concurrent jobs"
+      - name: autoscale
+        description: "Autoscale configuration (max_slots)"
+      - name: edition
+        description: "BigQuery edition (STANDARD, ENTERPRISE, ENTERPRISE_PLUS)"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__capacity_commitments
+    description: "Daily snapshot of BigQuery capacity commitments from INFORMATION_SCHEMA.CAPACITY_COMMITMENTS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: admin_project_id
+        description: "Project ID where the commitment is administered"
+      - name: project_id
+        description: "Project ID owning the commitment"
+      - name: capacity_commitment_id
+        description: "Unique ID of the capacity commitment"
+      - name: commitment_plan
+        description: "Commitment plan (FLEX, MONTHLY, ANNUAL, THREE_YEAR)"
+      - name: state
+        description: "State of the commitment (PENDING, ACTIVE)"
+      - name: slot_count
+        description: "Number of slots in the commitment"
+      - name: edition
+        description: "BigQuery edition (STANDARD, ENTERPRISE, ENTERPRISE_PLUS)"
+      - name: is_flat_rate
+        description: "Whether this is a legacy flat-rate commitment"
+      - name: renewal_plan
+        description: "Plan for automatic renewal"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__assignments
+    description: "Daily snapshot of reservation assignments from INFORMATION_SCHEMA.ASSIGNMENTS."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: admin_project_id
+        description: "Project ID where the assignment is administered"
+      - name: project_id
+        description: "Project ID owning the assignment"
+      - name: assignment_id
+        description: "Unique ID of the assignment"
+      - name: reservation_name
+        description: "Name of the reservation being assigned"
+      - name: job_type
+        description: "Type of jobs (QUERY, PIPELINE, ML_EXTERNAL, BACKGROUND)"
+      - name: assignee_id
+        description: "ID of the assignee (project, folder, or organization)"
+      - name: assignee_type
+        description: "Type of assignee (PROJECT, FOLDER, ORGANIZATION)"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__jobs_timeline
+    description: "Per-second slot usage from INFORMATION_SCHEMA.JOBS_TIMELINE_BY_PROJECT. Used for accurate slot utilization calculations. Each row represents one second of job execution."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: job_creation_time
+        description: "When the job was created"
+      - name: project_id
+        description: "Project where the job ran"
+      - name: job_id
+        description: "BigQuery job ID"
+      - name: reservation_id
+        description: "Full reservation path (projects/x/locations/y/reservations/name)"
+      - name: period_start
+        description: "Start of the 1-second period"
+      - name: period_slot_ms
+        description: "Slot milliseconds used in this period (max 1000 per slot)"
+      - name: period_shuffle_ram_usage_ratio
+        description: "Shuffle RAM usage ratio during this period"
+      - name: state
+        description: "Job state during this period (PENDING, RUNNING)"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"
+
+  - name: raw_bigquery__streaming_timeline
+    description: "Streaming buffer statistics from INFORMATION_SCHEMA.STREAMING_TIMELINE_BY_PROJECT. Monitors streaming ingestion health and throughput."
+    columns:
+      - name: snapshot_date
+        description: "Date of the snapshot"
+        data_tests:
+          - not_null
+      - name: source_project_id
+        description: "Project ID where the query was run"
+      - name: start_timestamp
+        description: "Start of the time interval"
+      - name: end_timestamp
+        description: "End of the time interval"
+      - name: project_id
+        description: "Project containing the table"
+      - name: dataset_id
+        description: "Dataset containing the table"
+      - name: table_id
+        description: "Table receiving streaming inserts"
+      - name: total_rows
+        description: "Total rows streamed in the interval"
+      - name: total_input_bytes
+        description: "Total bytes streamed in the interval"
+      - name: error_code
+        description: "Error code if streaming failed (NULL if successful)"
+      - name: _snapshot_timestamp
+        description: "Timestamp when the snapshot was taken"
+      - name: _run_id
+        description: "Unique identifier for the dbt run"

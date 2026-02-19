@@ -1,0 +1,10 @@
+target/
+dbt_packages/
+logs/
+profiles.yml
+.user.yml
+
+CLAUDE.md
+_dbt_project.yml
+_profiles.yml
+.DS_Store
